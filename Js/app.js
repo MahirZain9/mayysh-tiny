@@ -1,13 +1,13 @@
 
 /**
  * MAYYSH TINY - UI controller.
- * State flow: idle -> processing -> done (or error) -> reset.
+ * Photo selection + image processing diagnostics.
  */
 (function () {
   'use strict';
 
-  var P = window.MayyshTiny.processor;
-  var CONFIG = window.MayyshTiny.config;
+  var P = window.MayyshTiny && window.MayyshTiny.processor;
+  var CONFIG = window.MayyshTiny && window.MayyshTiny.config;
 
   function $(id) {
     return document.getElementById(id);
@@ -92,94 +92,133 @@
     );
   }
 
+  function resetUI() {
+    clearState();
+
+    els.workspace.hidden = true;
+    els.dropzone.hidden = false;
+    els.fileInput.value = '';
+    els.status.textContent = '';
+    els.download.disabled = true;
+  }
+
+  function reset() {
+    clearError();
+    resetUI();
+  }
+
   function handleFile(file) {
     clearError();
 
     if (!file) {
+      showError('No photo was selected. Please try again.');
       return;
     }
 
-    var v = P.validateFile(file);
+    // Confirm that the browser has passed the photo to JavaScript.
+    els.status.textContent = 'Photo selected. Checking file…';
 
-    if (!v.ok) {
-      showError(v.message);
+    if (!P || !CONFIG) {
+      showError(
+        'Image processor or configuration failed to load. ' +
+        'Please check the JavaScript files on Vercel.'
+      );
       return;
     }
 
-    clearState();
+    try {
+      var v = P.validateFile(file);
 
-    state.file = file;
-    state.outName = P.buildOutputName(file.name);
+      if (!v.ok) {
+        showError(v.message);
+        return;
+      }
 
-    var run = state.runId;
+      clearState();
 
-    els.workspace.hidden = false;
-    els.dropzone.hidden = true;
+      state.file = file;
+      state.outName = P.buildOutputName(file.name);
 
-    els.status.textContent = 'Processing image…';
-    els.outMeta.textContent = 'Processing…';
-    els.outSaving.textContent = '';
+      var run = state.runId;
 
-    setBusy(true);
+      els.workspace.hidden = false;
+      els.dropzone.hidden = true;
 
-    state.origUrl = URL.createObjectURL(file);
-    els.origImg.src = state.origUrl;
+      els.status.textContent = 'Processing image…';
+      els.outMeta.textContent = 'Processing…';
+      els.outSaving.textContent = '';
 
-    P.decodeImage(file)
-      .then(function (decoded) {
-        if (run !== state.runId) {
-          decoded.release();
-          return;
-        }
+      setBusy(true);
 
-        if (
-          decoded.width * decoded.height >
-          CONFIG.maxSourcePixels
-        ) {
-          decoded.release();
+      state.origUrl = URL.createObjectURL(file);
+      els.origImg.src = state.origUrl;
 
-          throw new Error(
-            'This image is too large to process on this device (' +
+      P.decodeImage(file)
+        .then(function (decoded) {
+          if (run !== state.runId) {
+            decoded.release();
+            return;
+          }
+
+          if (
+            decoded.width * decoded.height >
+            CONFIG.maxSourcePixels
+          ) {
+            decoded.release();
+
+            throw new Error(
+              'This image is too large to process on this device (' +
+              decoded.width +
+              ' × ' +
+              decoded.height +
+              ' px).'
+            );
+          }
+
+          state.decoded = decoded;
+
+          els.origMeta.textContent =
             decoded.width +
             ' × ' +
             decoded.height +
-            ' px).'
+            ' px · ' +
+            P.formatBytes(file.size) +
+            ' · ' +
+            (file.type || P.getExtension(file.name).toUpperCase());
+
+          state.canvas = P.renderToCanvas(decoded);
+
+          els.status.textContent = 'Image resized. Creating JPG…';
+
+          return encode();
+        })
+        .catch(function (err) {
+          if (run !== state.runId) {
+            return;
+          }
+
+          resetUI();
+
+          showError(
+            'Image processing failed: ' +
+            (err && err.message ? err.message : String(err))
           );
-        }
 
-        state.decoded = decoded;
+          console.error('MAYYSH TINY processing error:', err);
+        });
 
-        els.origMeta.textContent =
-          decoded.width +
-          ' × ' +
-          decoded.height +
-          ' px · ' +
-          P.formatBytes(file.size) +
-          ' · ' +
-          (file.type || P.getExtension(file.name).toUpperCase());
+    } catch (err) {
+      resetUI();
 
-        state.canvas = P.renderToCanvas(decoded);
+      showError(
+        'Could not start processing: ' +
+        (err && err.message ? err.message : String(err))
+      );
 
-        return encode();
-      })
-      .catch(function (err) {
-        if (run !== state.runId) {
-          return;
-        }
-
-        resetUI();
-
-        showError(
-          err && err.message
-            ? err.message
-            : 'Something went wrong while processing the image.'
-        );
-      });
+      console.error('MAYYSH TINY startup error:', err);
+    }
   }
 
-  /**
-   * Re-encode from the already-rendered canvas.
-   */
   function encode() {
     var run = state.runId;
     var q = parseInt(els.quality.value, 10);
@@ -234,8 +273,14 @@
           return;
         }
 
-        showError(err.message);
+        showError(
+          'JPG creation failed: ' +
+          (err && err.message ? err.message : String(err))
+        );
+
         setBusy(false);
+
+        console.error('MAYYSH TINY JPG error:', err);
       });
   }
 
@@ -254,27 +299,23 @@
     document.body.removeChild(a);
   }
 
-  function resetUI() {
-    clearState();
+  /* ---- File picker ---- */
 
-    els.workspace.hidden = true;
-    els.dropzone.hidden = false;
-    els.fileInput.value = '';
-    els.status.textContent = '';
-    els.download.disabled = true;
-  }
+  // Native label-to-input connection opens the picker.
+  // This handler runs after a photo is selected.
 
-  function reset() {
-    clearError();
-    resetUI();
-  }
+  els.fileInput.addEventListener('change', function () {
+    var file = els.fileInput.files[0];
 
-  /* ---- events ---- */
+    if (!file) {
+      showError('No photo was selected. Please try again.');
+      return;
+    }
 
-  // Native label-to-input connection handles the file picker.
-  // No JavaScript click() call is needed for the browse button.
+    handleFile(file);
+  });
 
-  // Keyboard support for the browse label.
+  // Keyboard support for Select image.
   els.browseBtn.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -303,13 +344,7 @@
     }
   });
 
-  els.fileInput.addEventListener('change', function () {
-    var file = els.fileInput.files[0];
-
-    if (file) {
-      handleFile(file);
-    }
-  });
+  /* ---- Drag and drop ---- */
 
   ['dragenter', 'dragover'].forEach(function (ev) {
     els.dropzone.addEventListener(ev, function (e) {
@@ -336,12 +371,13 @@
     }
   });
 
-  // Stop the browser from navigating to a dropped file.
   ['dragover', 'drop'].forEach(function (ev) {
     window.addEventListener(ev, function (e) {
       e.preventDefault();
     });
   });
+
+  /* ---- Quality control ---- */
 
   els.quality.addEventListener('input', function () {
     els.qualityValue.textContent =
@@ -360,16 +396,28 @@
     debounce = setTimeout(encode, 120);
   });
 
+  /* ---- Buttons ---- */
+
   els.download.addEventListener('click', download);
   els.reset.addEventListener('click', reset);
 
   window.addEventListener('pagehide', clearState);
 
-  // Initialise controls from config.
+  /* ---- Initialise controls ---- */
+
+  if (!P || !CONFIG) {
+    showError(
+      'MAYYSH TINY could not load its image processing files. ' +
+      'Please check js/config.js and js/processor.js.'
+    );
+    return;
+  }
+
   els.quality.min = CONFIG.minQuality;
   els.quality.max = CONFIG.maxQuality;
   els.quality.value = CONFIG.defaultQuality;
 
   els.qualityValue.textContent =
     CONFIG.defaultQuality + '%';
+
 })();
