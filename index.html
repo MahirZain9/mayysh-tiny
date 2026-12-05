@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MAYYSH TINY – Smart Product Image Resizer &amp; Compressor</title>
+  <meta name="description" content="Resize and compress product images to 500 × 500 JPG with a white background and no cropping. Runs in your browser; images are never uploaded.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Cpath d='M8 22V10l8 8 8-8v12' fill='none' stroke='%2338bdf8' stroke-width='3' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="logo" aria-hidden="true">M</div>
+      <div>
+        <h1 class="brand">MAYYSH TINY</h1>
+        <p class="tagline">Smart Product Image Resizer &amp; Compressor</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="intro">
+      <h2>Product photos, ready for your catalog.</h2>
+      <p>Upload a photo and get a compressed <strong>500 × 500 JPG</strong>. Your product is never cropped or stretched; empty space is filled with white. Everything happens in your browser, so your images are never uploaded.</p>
+    </section>
+
+    <div id="error" class="error" role="alert" hidden></div>
+
+    <section id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload an image. Click or drag and drop.">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+      <p class="dz-title">Drag &amp; drop your image here</p>
+      <p class="dz-sub">JPG, PNG or WebP · up to 25 MB</p>
+      <button type="button" id="browse-btn" class="btn btn-primary">Select image</button>
+      <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden>
+    </section>
+
+    <section id="workspace" class="workspace" hidden aria-busy="false">
+      <div class="panels">
+        <figure class="panel">
+          <figcaption>Original</figcaption>
+          <div class="frame frame-orig"><img id="orig-img" alt="Original image preview"></div>
+          <p id="orig-meta" class="meta"></p>
+        </figure>
+        <figure class="panel">
+          <figcaption>Final · 500 × 500 JPG</figcaption>
+          <div class="frame frame-out"><img id="out-img" alt="Processed image preview"></div>
+          <p id="out-meta" class="meta"></p>
+          <p id="out-saving" class="saving"></p>
+        </figure>
+      </div>
+
+      <div class="controls">
+        <div class="quality">
+          <label for="quality">Compression quality <output id="quality-value" for="quality">80%</output></label>
+          <input id="quality" type="range" step="1" min="10" max="100" value="80">
+          <div class="quality-hints"><span>Smaller file</span><span>Higher quality</span></div>
+        </div>
+        <div class="actions">
+          <button type="button" id="download-btn" class="btn btn-primary btn-lg" disabled>Download JPG</button>
+          <button type="button" id="reset-btn" class="btn btn-ghost">Process another image</button>
+        </div>
+      </div>
+      <p id="status" class="sr-only" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p><strong>CEO &amp; Founder: Mahir Zain</strong></p>
+      <p>Powered by MAYYSH TECH</p>
+    </div>
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/processor.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
